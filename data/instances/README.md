@@ -20,13 +20,22 @@ results repository.
 
 ## HennWaescher preparation
 
-Preserve the published HennWaescher directory tree below
-`data/instances/HennWaescher`. The preparation script selects the Largest-Gap
-and S-Shape subsets from both storage policies and flattens them into the two
+Extract the published archive anywhere below `data/instances/`. The archive's
+`upload/instances/HennWaescher` tree and the alternative
+`data/instances/HennWaescher` layout are both detected automatically. The
+preparation script accepts both the published nested directory names and the
+flat names such as `uniform_Largest_Gap`. It selects the Largest-Gap and
+S-Shape subsets from both storage policies and flattens them into the two
 directories expected by the runner:
 
 ```bash
 uv run --frozen python scripts/prepare_henn_waescher.py
+```
+
+If more than one extracted copy exists, select it explicitly:
+
+```bash
+uv run --frozen python scripts/prepare_henn_waescher.py --source path/to/HennWaescher
 ```
 
 The script checks that each target contains 2,880 uniquely named files.
@@ -42,7 +51,8 @@ uv run --frozen python scripts/generate_muter_oencan_wg.py
 The paper comparison uses the resulting `MuterOencanWG` files. The script
 changes `DISTANCE_TOP_TO_CELL` and `DISTANCE_BOTTOM_TO_CELL` from 1 to 1.5 to
 match the layout-distance parameters used by Wahlen and Gschwind; all other
-instance data are copied unchanged.
+instance bytes are copied unchanged. Byte-wise processing deliberately avoids
+assuming UTF-8 because the published files contain legacy-encoded characters.
 
 ## Kris directories
 

@@ -23,7 +23,10 @@ uv run --frozen python experiments/evaluation/05_generate_runtime_table.py
 uv run --frozen python experiments/evaluation/06_plot_foodmart_scaling.py
 ```
 
-Tables are written to `experiments/evaluation/tables/`; the Foodmart appendix
+Tables are written to `experiments/evaluation/tables/`. In particular,
+`03_compare_vbs_to_references.py` generates both the literature comparison and
+the integrated-versus-sequential ablation (`integrated_contribution.csv` and
+`integrated_contribution.tex`) from the release summary. The Foodmart appendix
 figure is written to `experiments/evaluation/figures/`. Script
 `01_prepare_pipeline_results.py` rebuilds the Parquet summary when the raw
 experiment outputs are available under `experiments/output/`.

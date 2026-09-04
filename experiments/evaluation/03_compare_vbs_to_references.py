@@ -5,6 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from data import GAP_TOL
+from portfolio import add_structure
+
 
 EVAL_DIR = Path(__file__).resolve().parent
 ROOT = EVAL_DIR.parents[1]
@@ -485,13 +488,125 @@ def load_kris_refs():
 # Comparisons
 # -----------------------------------------------------------------------------
 
+def literature_portfolio_diagnostic(candidates, compared):
+    """Compare solution structures on the referenced distance population."""
+    work = candidates[candidates["instance_name"].isin(compared["instance_name"])]
+    work = add_structure(work)
+    row = {"Instance Set": compared["instance_set"].iloc[0],
+           "# Instances": compared["instance_name"].nunique(),
+           "Full mean gap to BKS [%]": compared["gap_[%]"].mean()}
+
+    work["family"] = np.where(work["structure"].eq("sequential"), "sequential", "integrated")
+    best = work.groupby(["instance_name", "family"])["total_distance"].min().unstack()
+    if "integrated" not in best:
+        return row
+    if best.isna().any().any():
+        raise ValueError("Integrated/sequential comparison requires both families on every instance")
+    full = best.min(axis=1)
+    difference = 100.0 * (best["integrated"] - best["sequential"]) / full
+    ties = difference.abs().le(GAP_TOL)
+    loss = 100.0 * (best["sequential"] - full) / full
+    loss = loss.mask(loss.abs().le(GAP_TOL), 0.0)
+    reference = compared.set_index("instance_name")["reference_value"]
+    row.update({
+        "# integrated strictly better": int(difference.lt(-GAP_TOL).sum()),
+        "# objective ties": int(ties.sum()),
+        "# sequential strictly better": int(difference.gt(GAP_TOL).sum()),
+        "Sequential mean loss to VBS [%]": loss.mean(),
+        "Sequential mean gap to BKS [%]": gap_min(best["sequential"], reference).mean(),
+        "Integrated mean gap to BKS [%]": gap_min(best["integrated"], reference).mean(),
+    })
+    return row
+
+
+def integrated_contribution_table(table):
+    """Build the paper ablation for the two integrated alternatives."""
+    integrated = table.dropna(subset=["# integrated strictly better"]).copy()
+    expected = ["SPRP-SS", "BahceciOencan"]
+    if integrated["Instance Set"].tolist() != expected:
+        raise ValueError(
+            "Expected integrated comparisons for " + ", ".join(expected)
+        )
+
+    labels = {
+        "SPRP-SS": ("SPRP-SS", "RR-NF"),
+        "BahceciOencan": (r"BahceciOencan", "CBR"),
+    }
+    rows = []
+    for _, row in integrated.iterrows():
+        display, approach = labels[row["Instance Set"]]
+        n = row["# Instances"]
+        rows.append({
+            "Instance Set": display,
+            "Integrated": approach,
+            "Integrated better [%]": (
+                100.0 * row["# integrated strictly better"] / n
+            ),
+            "Tie [%]": 100.0 * row["# objective ties"] / n,
+            "Sequential better [%]": (
+                100.0 * row["# sequential strictly better"] / n
+            ),
+            "Full VBS gap to BKS [%]": row["Full mean gap to BKS [%]"],
+            "Sequential-only gap to BKS [%]": (
+                row["Sequential mean gap to BKS [%]"]
+            ),
+            "Integrated-only gap to BKS [%]": (
+                row["Integrated mean gap to BKS [%]"]
+            ),
+        })
+    return pd.DataFrame(rows)
+
+
+def write_integrated_contribution_latex(table, path):
+    """Write the canonical LaTeX form of the integrated-approach ablation."""
+    lines = [
+        r"\begin{table}[tbp]",
+        r"\centering",
+        r"\caption{Contribution of integrated approaches to the literature-comparison VBS. "
+        r"Outcome shares compare the integrated approach with the best sequential "
+        r"pipeline per instance; gaps are means of per-instance gaps to the BKS.}",
+        r"\label{tab:integrated_contribution}",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{4pt}",
+        r"\begin{tabular}{@{}llrrrrrr@{}}",
+        r"\toprule",
+        r"& & \multicolumn{3}{c}{Outcome [\% instances]} "
+        r"& \multicolumn{3}{c}{Mean gap to BKS [\%]} \\",
+        r"\cmidrule(lr){3-5}\cmidrule(l){6-8}",
+        r"Instance Set & Integrated & Int. better & Tie & Seq. better "
+        r"& Full & Seq. only & Int. only \\",
+        r"\midrule",
+    ]
+    for _, row in table.iterrows():
+        lines.append(
+            rf"\textit{{{row['Instance Set']}}} & {row['Integrated']} "
+            + "& "
+            + " & ".join(
+                f"{row[column]:.1f}"
+                for column in [
+                    "Integrated better [%]",
+                    "Tie [%]",
+                    "Sequential better [%]",
+                ]
+            )
+            + f" & {row['Full VBS gap to BKS [%]']:.3f}"
+            + f" & {row['Sequential-only gap to BKS [%]']:.3f}"
+            + f" & {row['Integrated-only gap to BKS [%]']:.3f} \\\\"
+        )
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def distance_comparisons(casop, refs):
     out = []
+    diagnostics = []
     for name in ["SPRP", "SPRP-SS", "BahceciOencan", "HennWaescher", "MuterOencanWG", "Foodmart"]:
         x = casop[casop["instance_set"].eq(name)].copy()
         x = x[x["total_distance"].notna() & x["total_distance"].gt(0)]
         if "scheduling_algo" in x:
             x = x[empty(x["scheduling_algo"])]
+        candidates = x
         x = vbs(x, "total_distance")
         r = refs[refs["instance_set"].eq(name)].copy()
 
@@ -511,7 +626,19 @@ def distance_comparisons(casop, refs):
         x["objective"] = "distance"
         x["casop_value"] = x["total_distance"]
         x["gap_[%]"] = gap_min(x["casop_value"], x["reference_value"])
+        diagnostics.append(literature_portfolio_diagnostic(candidates, x))
         out.append(x[CMP_COLS])
+    diagnostic_table = pd.DataFrame(diagnostics)
+    ablation = integrated_contribution_table(diagnostic_table)
+    ablation.to_csv(
+        TABLES_OUT / "integrated_contribution.csv", index=False
+    )
+    write_integrated_contribution_latex(
+        ablation,
+        TABLES_OUT / "integrated_contribution.tex",
+    )
+    print("\nLiterature portfolio diagnostics\n")
+    print(diagnostic_table.to_string(index=False))
     return out
 
 
@@ -593,27 +720,59 @@ def kris_comparisons(casop, refs):
 
 
 def paper_table(cmp, refs):
-    """Build the literature comparison table."""
+    """Build the literature BKS comparison table."""
     rows = []
+
     for name, objective in PAPER_ORDER:
-        r = refs[refs["instance_set"].eq(name)]
+        r = refs[refs["instance_set"].eq(name)].copy()
         c = cmp[
-            cmp["instance_set"].eq(name) & cmp["objective"].eq(objective)
-        ]
+            cmp["instance_set"].eq(name)
+            & cmp["objective"].eq(objective)
+        ].copy()
+
         if r.empty:
-            raise ValueError(f"No references available for paper row {name}")
-        if c.empty:
-            mean_gap = np.nan
-            n_feasible = 0
-        else:
-            mean_gap = c["gap_[%]"].mean()
-            n_feasible = c["instance_name"].nunique()
+            raise ValueError(f"No BKS available for paper row {name}")
+
+        n_bks = r["instance_name"].nunique()
+        n_optimal = int(r["reference_is_opt"].sum())
+        n_feasible = c["instance_name"].nunique()
+        n_vbs_optimal = c.loc[
+            (
+                c["reference_is_opt"]
+                & c["gap_[%]"].abs().le(GAP_TOL)
+            ),
+            "instance_name",
+        ].nunique()
+
+        if n_optimal > n_bks:
+            raise ValueError(
+                f"{name}: {n_optimal} proven optima for only {n_bks} BKS"
+            )
+        if n_feasible > n_bks:
+            raise ValueError(
+                f"{name}: {n_feasible} feasible CASOP instances for only "
+                f"{n_bks} BKS"
+            )
+        if n_vbs_optimal > n_optimal:
+            raise ValueError(
+                f"{name}: VBS matches {n_vbs_optimal} proven optima, but only "
+                f"{n_optimal} proven optima are available"
+            )
+
+        mean_gap = (
+            c["gap_[%]"].mean()
+            if not c.empty
+            else np.nan
+        )
 
         rows.append({
             "Instance Set": PAPER_LABELS[name],
             "Objective": "picking time" if name == "Kris" else objective,
-            "Feasible / Instances": f"{n_feasible:,} / {len(r):,}",
-            "Gap to Ref. [%]": mean_gap,
+            "# BKS": n_bks,
+            "# Proven opt.": n_optimal,
+            "# VBS = opt.": n_vbs_optimal,
+            "# CASOP feasible": n_feasible,
+            "Gap to BKS [%]": mean_gap,
         })
 
     return pd.DataFrame(rows)
@@ -623,26 +782,37 @@ def write_paper_latex(table, path):
     lines = [
         r"\begin{table}[tbp]",
         r"\centering",
-        r"\caption{Comparison with published reference solutions. Gaps are "
-        r"means of per-instance relative gaps over feasible CASOP solutions.}",
+        r"\caption{Comparison with best-known solutions (BKS) reported in the "
+        r"literature. Proven opt.\ denotes BKS for which optimality is proven. "
+        r"VBS = opt.\ counts proven-optimal BKS matched by the VBS within the "
+        r"evaluation tolerance. "
+        r"Gaps are means of per-instance relative gaps over instances with a "
+        r"feasible CASOP solution.}",
         r"\label{tab:validation}",
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
-        r"\begin{tabular}{@{}llrr@{}}",
+        r"\begin{tabular}{@{}llrrrrr@{}}",
         r"\toprule",
-        r"Instance Set & Objective & Feasible / Instances & Gap to Ref. [\%] \\",
+        r"Instance Set & Objective & \# BKS & \# Proven opt. & \# VBS = opt. & "
+        r"\# CASOP feasible & Gap to BKS [\%] \\",
         r"\midrule",
     ]
 
     for _, row in table.iterrows():
-        def fmt(value):
-            return "--" if pd.isna(value) else f"{float(value):.3f}"
+        gap = (
+            "--"
+            if pd.isna(row["Gap to BKS [%]"])
+            else f"{float(row['Gap to BKS [%]']):.3f}"
+        )
 
         lines.append(
             rf"\textit{{{row['Instance Set']}}} "
             rf"& {row['Objective']} "
-            rf"& {row['Feasible / Instances']} "
-            rf"& {fmt(row['Gap to Ref. [%]'])} \\"
+            rf"& {int(row['# BKS']):,} "
+            rf"& {int(row['# Proven opt.']):,} "
+            rf"& {int(row['# VBS = opt.']):,} "
+            rf"& {int(row['# CASOP feasible']):,} "
+            rf"& {gap} \\"
         )
 
     lines += [
@@ -651,6 +821,7 @@ def write_paper_latex(table, path):
         r"\end{table}",
         "",
     ]
+
     path.write_text("\n".join(lines), encoding="utf-8")
 
 

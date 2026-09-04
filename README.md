@@ -156,9 +156,11 @@ uv run --frozen python experiments/evaluation/05_generate_runtime_table.py
 uv run --frozen python experiments/evaluation/06_plot_foodmart_scaling.py
 ```
 
-Generated tables are written to `experiments/evaluation/tables/`; the appendix
-figure is written to `experiments/evaluation/figures/`. If the raw experiment
-outputs are available under `experiments/output/`, rebuild the summary first:
+Generated tables are written to `experiments/evaluation/tables/`, including
+the integrated-versus-sequential ablation as `integrated_contribution.csv` and
+`integrated_contribution.tex`. The appendix figure is written to
+`experiments/evaluation/figures/`. If the raw experiment outputs are available
+under `experiments/output/`, rebuild the summary first:
 
 ```bash
 uv run --frozen python experiments/evaluation/01_prepare_pipeline_results.py

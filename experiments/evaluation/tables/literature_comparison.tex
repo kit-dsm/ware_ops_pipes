@@ -1,20 +1,20 @@
 \begin{table}[tbp]
 \centering
-\caption{Comparison with published reference solutions. Gaps are means of per-instance relative gaps over feasible CASOP solutions.}
+\caption{Comparison with best-known solutions (BKS) reported in the literature. Proven opt.\ denotes BKS for which optimality is proven. VBS = opt.\ counts proven-optimal BKS matched by the VBS within the evaluation tolerance. Gaps are means of per-instance relative gaps over instances with a feasible CASOP solution.}
 \label{tab:validation}
 \small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llrr@{}}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-Instance Set & Objective & Feasible / Instances & Gap to Ref. [\%] \\
+Instance Set & Objective & \# BKS & \# Proven opt. & \# VBS = opt. & \# CASOP feasible & Gap to BKS [\%] \\
 \midrule
-\textit{SPRP} & distance & 2,400 / 2,400 & 0.000 \\
-\textit{SPRP-SS} & distance & 14,300 / 14,300 & 0.000 \\
-\textit{Bahceci--Öncan} & distance & 1,350 / 1,350 & 0.017 \\
-\textit{Henn--Wäscher} & distance & 5,759 / 5,759 & 3.969 \\
-\textit{Muter--Öncan (WG geometry)} & distance & 270 / 270 & 5.648 \\
-\textit{Foodmart} & distance & 42 / 42 & 6.961 \\
-\textit{Kris} & picking time & 272 / 295 & 5.942 \\
+\textit{SPRP} & distance & 2,400 & 2,400 & 2,400 & 2,400 & 0.000 \\
+\textit{SPRP-SS} & distance & 14,300 & 14,300 & 14,300 & 14,300 & 0.000 \\
+\textit{Bahceci--Öncan} & distance & 1,350 & 1,350 & 1,332 & 1,350 & 0.017 \\
+\textit{Henn--Wäscher} & distance & 5,759 & 5,457 & 73 & 5,759 & 3.969 \\
+\textit{Muter--Öncan (WG geometry)} & distance & 270 & 234 & 2 & 270 & 5.648 \\
+\textit{Foodmart} & distance & 42 & 42 & 0 & 42 & 6.961 \\
+\textit{Kris} & picking time & 295 & 242 & 5 & 272 & 5.942 \\
 \bottomrule
 \end{tabular}
 \end{table}

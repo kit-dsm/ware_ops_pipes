@@ -1,8 +1,8 @@
-Instance Set,Objective,Feasible / Instances,Gap to Ref. [%]
-SPRP,distance,"2,400 / 2,400",0.0
-SPRP-SS,distance,"14,300 / 14,300",0.0
-Bahceci--Öncan,distance,"1,350 / 1,350",0.017495643216526566
-Henn--Wäscher,distance,"5,759 / 5,759",3.96920469188893
-Muter--Öncan (WG geometry),distance,270 / 270,5.648067889061148
-Foodmart,distance,42 / 42,6.961020772869266
-Kris,picking time,272 / 295,5.941624072118562
+Instance Set,Objective,# BKS,# Proven opt.,# VBS = opt.,# CASOP feasible,Gap to BKS [%]
+SPRP,distance,2400,2400,2400,2400,0.0
+SPRP-SS,distance,14300,14300,14300,14300,0.0
+Bahceci--Öncan,distance,1350,1350,1332,1350,0.017495643216526566
+Henn--Wäscher,distance,5759,5457,73,5759,3.96920469188893
+Muter--Öncan (WG geometry),distance,270,234,2,270,5.648067889061148
+Foodmart,distance,42,42,0,42,6.961020772869266
+Kris,picking time,295,242,5,272,5.941624072118562

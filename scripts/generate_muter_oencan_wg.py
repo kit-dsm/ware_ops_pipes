@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 
@@ -6,28 +7,41 @@ SOURCE = ROOT / "data" / "instances" / "MuterOencan"
 TARGET = ROOT / "data" / "instances" / "MuterOencanWG"
 
 REPLACEMENTS = {
-    "DISTANCE_TOP_TO_CELL : 1": "DISTANCE_TOP_TO_CELL : 1.5",
-    "DISTANCE_BOTTOM_TO_CELL : 1": "DISTANCE_BOTTOM_TO_CELL : 1.5",
+    b"DISTANCE_TOP_TO_CELL : 1": b"DISTANCE_TOP_TO_CELL : 1.5",
+    b"DISTANCE_BOTTOM_TO_CELL : 1": b"DISTANCE_BOTTOM_TO_CELL : 1.5",
 }
 
 
-def convert(text: str) -> str:
+def convert(data: bytes) -> bytes:
     for old, new in REPLACEMENTS.items():
-        if text.count(old) != 1:
+        if data.count(old) != 1:
             raise ValueError(f"Expected exactly one occurrence of {old!r}")
-        text = text.replace(old, new)
-    return text
+        data = data.replace(old, new)
+    return data
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate Muter--Oencan instances with WG distances."
+    )
+    parser.add_argument("--source", type=Path, default=SOURCE)
+    parser.add_argument("--target", type=Path, default=TARGET)
+    return parser.parse_args()
 
 
 def main():
-    TARGET.mkdir(parents=True, exist_ok=True)
+    args = parse_args()
+    args.target.mkdir(parents=True, exist_ok=True)
 
-    files = sorted(SOURCE.glob("*.txt"))
-    assert len(files) == 270
+    files = sorted(args.source.glob("*.txt"))
+    if len(files) != 270:
+        raise ValueError(
+            f"Expected 270 Muter--Oencan files in {args.source}, found {len(files)}"
+        )
 
     for src in files:
-        dst = TARGET / src.name
-        dst.write_text(convert(src.read_text()), encoding="utf-8")
+        dst = args.target / src.name
+        dst.write_bytes(convert(src.read_bytes()))
 
 
 if __name__ == "__main__":
