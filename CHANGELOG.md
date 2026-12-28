@@ -12,3 +12,9 @@ Results of `KrisSmallDataCorrected` can change.
 - The loader of the Kris instances moved the intersections of an aisle without products onto
   another aisle. 166 of the 243 small instances had wrong distances. The large instances are
   not affected.
+
+### Removed
+
+- The unused folders `batching/legacy`, `order_selection` and `routing_config`, and `routing/pl.py`.
+- The superseded evaluation scripts in `experiments/evaluation/legacy` and the reference data in
+  `data/reference/legacy`, which no script reads. Version 0.1.0 still contains them.

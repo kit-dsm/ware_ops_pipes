@@ -30,5 +30,3 @@ the integrated-versus-sequential ablation (`integrated_contribution.csv` and
 figure is written to `experiments/evaluation/figures/`. Script
 `01_prepare_pipeline_results.py` rebuilds the Parquet summary when the raw
 experiment outputs are available under `experiments/output/`.
-
-Superseded evaluation code is under `legacy/`.
