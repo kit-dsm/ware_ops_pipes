@@ -292,17 +292,11 @@ class AbstractPickerRouting(BaseComponent):
     def _load_storage(self) -> StorageLocations:
         return load_pickle(self.input()["instance"]["storage"].path)
 
-    def _load_routing_data(self):
-        return load_pickle(self.input()["routing_input"]["routing_input"].path)
-
     def _load_layout(self) -> LayoutData:
         return load_pickle(self.input()["instance"]["layout"].path)
 
     def _load_articles(self) -> Articles:
         return load_pickle(self.input()["instance"]["articles"].path)
-
-    def _load_config(self):
-        return load_json(self.input()["routing_config"]["routing_config"].path)
 
 
 class PickerRouting(AbstractPickerRouting):
