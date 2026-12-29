@@ -38,7 +38,13 @@ If more than one extracted copy exists, select it explicitly:
 uv run --frozen python scripts/prepare_henn_waescher.py --source path/to/HennWaescher
 ```
 
-The script checks that each target contains 2,880 uniquely named files.
+The script checks that the archive has 2,880 uniquely named files for each target.
+
+One file of the archive is incomplete: `uniform_Largest_Gap/2l-20-45-0.txt` ends at article 63 of
+230. The [original archive of Henn and Wäscher](https://www.mansci.ovgu.de/-p-392) has the complete
+instance in another format, in `Instances uniform/Instances Largest Gap/LG O20 C45`. Pass this file
+with `--original`, and the script converts it. Without it, the instance is left out, and
+`HennWaescherUniform` has 2,879 files.
 
 ## MuterOencan preparation
 
