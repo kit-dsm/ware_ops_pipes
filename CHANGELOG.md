@@ -5,11 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a new min
 
 ## Unreleased
 
-Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 corrects the routers.
+Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 and 0.3.0 correct algorithms.
 
 ### Changed
 
-- `ware_ops_algos` 0.2.1 is used, see its changelog.
+- `ware_ops_algos` 0.3.0 is used, see its changelog for 0.2.1 and 0.3.0.
 
 ### Fixed
 

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = "==3.13.*"
 license = { file = "LICENSE" }
 dependencies = [
-    "ware-ops-algos @ git+https://github.com/kit-dsm/ware_ops_algos.git@v0.2.1",
+    "ware-ops-algos @ git+https://github.com/kit-dsm/ware_ops_algos.git@v0.3.0",
     "cls-luigi==0.1.1",
     "luigi==3.6.0",
     "pandas"
