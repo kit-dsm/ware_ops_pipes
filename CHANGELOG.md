@@ -18,11 +18,3 @@ Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 correct
 - The loader of the Kris instances moved the intersections of an aisle without products onto
   another aisle. 166 of the 243 small instances had wrong distances. The large instances are
   not affected.
-
-### Removed
-
-- The unused folders `batching/legacy`, `order_selection` and `routing_config`, and `routing/pl.py`.
-- The superseded evaluation scripts in `experiments/evaluation/legacy` and the reference data in
-  `data/reference/legacy`, which no script reads. Version 0.1.0 still contains them.
-  `results_Muter.csv` of Heßler and Irnich is kept in `data/reference/raw/hessler_irnich`, because it
-  is the reference for the original Muter and Öncan instances.
