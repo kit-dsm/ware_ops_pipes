@@ -12,7 +12,7 @@ from ware_ops_pipes.data_loaders import HesslerIrnichLoader
 from ware_ops_pipes.synthesis.runner import PipelineRunner
 
 CARD = Path(__file__).parents[1] / "data" / "data_cards" / "sprp_ss.yaml"
-# Their models are too large for the Gurobi licence of the tests.
+# The exact methods for tours and batches with Gurobi are not part of this test.
 EXCLUDED = ["ExactSolving", "CombinedBatchingRoutingAssigning"]
 # Every article has two or three locations with 2 pieces: article, aisle, cell.
 LOCATIONS = [(0, 0, 1), (0, 2, 5), (0, 3, 2), (1, 0, 4), (1, 1, 6), (2, 1, 2), (2, 3, 6),
