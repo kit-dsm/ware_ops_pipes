@@ -10,6 +10,9 @@ Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 and 0.3
 ### Changed
 
 - `ware_ops_algos` 0.3.0 is used, see its changelog for 0.2.1 and 0.3.0.
+- The loaders raise an error if an instance file is incomplete. Before, `2l-20-45-0` of
+  `HennWaescherUniform` was loaded without orders. `prepare_henn_waescher.py` completes it from
+  the original archive or leaves it out.
 
 ### Fixed
 
