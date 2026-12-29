@@ -17,3 +17,14 @@ class DataLoader(ABC):
             path = self.data_dir / path
         with path.open("r", encoding=encoding) as file:
             return [line.strip() for line in file if line.strip()]
+
+    @staticmethod
+    def _check_graph(name: str, header: dict, vertices: dict, shortest_paths: dict) -> None:
+        """The arrival depot is the last vertex, and the file has the distance of every pair."""
+        n_vertices = header["ArrivalDepot"] + 1
+        for what, expected, found in (
+            ("vertices", n_vertices, len(vertices)),
+            ("distances", n_vertices**2, len(shortest_paths)),
+        ):
+            if found != expected:
+                raise ValueError(f"{name} is incomplete: {found} of {expected} {what}")
