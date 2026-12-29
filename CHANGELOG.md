@@ -13,6 +13,8 @@ Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 correct
 
 ### Fixed
 
+- Tours of scattered Ratliff/Rosenthal routing have the order date and the due date of their order.
+  Before, they could not be scheduled.
 - The Hessler and Irnich loader sets enough stock for all orders if every article has one location.
   Instances such as Muter and Öncan state a stock of 1, although orders need more.
 - The loader of the Kris instances moved the intersections of an aisle without products onto
