@@ -5,10 +5,16 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a new min
 
 ## Unreleased
 
-Results of `KrisSmallDataCorrected` can change.
+Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 corrects the routers.
+
+### Changed
+
+- `ware_ops_algos` 0.2.1 is used, see its changelog.
 
 ### Fixed
 
+- The Hessler and Irnich loader sets enough stock for all orders if every article has one location.
+  Instances such as Muter and Öncan state a stock of 1, although orders need more.
 - The loader of the Kris instances moved the intersections of an aisle without products onto
   another aisle. 166 of the 243 small instances had wrong distances. The large instances are
   not affected.
