@@ -13,11 +13,18 @@ The changes decide the version, see [Semantic Versioning](https://semver.org). B
 - only corrections: patch, for example 0.2.0 to 0.2.1
 - new features or a changed interface: minor, for example 0.2.1 to 0.3.0
 
+## Tests with real instances
+
+`tests/test_smallest_instances.py` runs for every pull request. It loads the two or three smallest
+instances of each set from `ware_pipes_cosy`, checks every solution and compares it with the known
+optimum.
+
 ## Sample
 
 The first 20 instances of each set in
 [`benchmark_samples.json`](https://github.com/kit-dsm/ware_pipes_cosy/blob/main/experiments/benchmark_samples.json)
-of `ware_pipes_cosy`, without KrisLargeData.
+of `ware_pipes_cosy`, without KrisLargeData. This takes longer,
+so it runs only before a release and not for every pull request.
 
 ## Steps
 
