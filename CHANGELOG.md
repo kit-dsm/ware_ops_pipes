@@ -18,3 +18,5 @@ Results of `KrisSmallDataCorrected` can change.
 - The unused folders `batching/legacy`, `order_selection` and `routing_config`, and `routing/pl.py`.
 - The superseded evaluation scripts in `experiments/evaluation/legacy` and the reference data in
   `data/reference/legacy`, which no script reads. Version 0.1.0 still contains them.
+  `results_Muter.csv` of Heßler and Irnich is kept in `data/reference/raw/hessler_irnich`, because it
+  is the reference for the original Muter and Öncan instances.

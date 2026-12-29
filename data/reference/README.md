@@ -9,9 +9,15 @@ the evaluation scripts.
 | --- | --- | --- |
 | SPRP and SPRP-SS | Exact objective values reported by Heßler and Irnich | [SPRP-SS results repository](https://github.com/katrinhessler/SPRP-SS), [doi:10.1287/ijoc.2023.0075](https://doi.org/10.1287/ijoc.2023.0075) |
 | BahceciOencan | Optimal-policy results reported by Heßler and Irnich | [University of Mainz benchmark page](https://logistik.bwl.uni-mainz.de/research/#benchmarks), Technical Report LM-2022-03 |
-| HennWaescher and MuterOencan | Detailed result tables of Wahlen and Gschwind | [RPTU detailed-results page](https://wiwi.rptu.de/fgs/logistik/obp-bpc-detailedresults), [doi:10.1287/trsc.2023.1198](https://doi.org/10.1287/trsc.2023.1198) |
+| MuterOencan, original distances | Optimal-policy results reported by Heßler and Irnich, `raw/hessler_irnich/results_Muter.csv` | [University of Mainz benchmark page](https://logistik.bwl.uni-mainz.de/research/#benchmarks), Technical Report LM-2022-03 |
+| HennWaescher and MuterOencanWG | Detailed result tables of Wahlen and Gschwind | [RPTU detailed-results page](https://wiwi.rptu.de/fgs/logistik/obp-bpc-detailedresults), [doi:10.1287/trsc.2023.1198](https://doi.org/10.1287/trsc.2023.1198) |
 | Foodmart | Proven-optimal values in Table B.15 of Wahlen (2026) | [doi:10.1016/j.ejor.2025.08.055](https://doi.org/10.1016/j.ejor.2025.08.055) |
 | Kris | Detailed lower-bound, upper-bound, and optimal-value tables of Briant et al. | [benchmark page](https://pagesperso.g-scop.grenoble-inp.fr/~cambazah/sequencing/), [arXiv:2303.17834](https://arxiv.org/abs/2303.17834) |
+
+The two references for MuterOencan are not interchangeable. Wahlen and Gschwind assume longer
+distances at the ends of the aisles, so their values fit only the converted `MuterOencanWG`
+instances. Results on the original instances, such as those of `ware_pipes_cosy`, have to be
+compared with `results_Muter.csv`. The scripts below use `MuterOencanWG`.
 
 Run the following commands from the repository root to rebuild the normalized
 tables and the comparison:
