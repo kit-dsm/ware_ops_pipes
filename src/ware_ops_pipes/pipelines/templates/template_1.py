@@ -343,15 +343,12 @@ class CombinedIAR(AbstractPickerRouting):
         orders = orders_domain.orders
         router: Routing = self._get_inited_router()
         routing_sols = []
-        pick_lists = []
         for order in orders:
-            pl = []
-            for pp in order.order_positions:
-                pl.append(pp)
-            pick_lists.append(pl)
-        for i, pick_list in enumerate(pick_lists):
-            routing_solution = router.solve(pick_list)
-            # routing_solution.route.pick_list = pl
+            routing_solution = router.solve(list(order.order_positions))
+            # The router knows only the order positions, and these have no dates.
+            picked_order, = routing_solution.route.batch.orders
+            picked_order.order_date = order.order_date
+            picked_order.due_date = order.due_date
             routing_sols.append(routing_solution)
 
             router.reset_parameters()
