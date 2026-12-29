@@ -5,11 +5,14 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a new min
 
 ## Unreleased
 
-Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1 and 0.3.0 correct algorithms.
+Results of all benchmark sets can change, because `ware_ops_algos` 0.2.1, 0.3.0 and 0.4.0 correct
+algorithms.
 
 ### Changed
 
-- `ware_ops_algos` 0.3.0 is used, see its changelog for 0.2.1 and 0.3.0.
+- `ware_ops_algos` 0.4.0 is used, see its changelog for 0.2.1, 0.3.0 and 0.4.0.
+- Scattered Ratliff/Rosenthal routing takes the goods of each order from the stock. Before, every
+  order saw the full stock. Results change only if several orders need the same article.
 - The loaders raise an error if an instance file is incomplete. Before, `2l-20-45-0` of
   `HennWaescherUniform` was loaded without orders. `prepare_henn_waescher.py` completes it from
   the original archive or leaves it out.
