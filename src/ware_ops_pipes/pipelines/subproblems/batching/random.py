@@ -11,8 +11,7 @@ class Random(MultiOrderBatching):
         articles: Articles = load_pickle(self.input()["instance"]["articles"].path)
         resources: Resources = load_pickle(self.input()["instance"]["resources"].path)
         batcher = RandomBatching(
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
         )
         return batcher
-

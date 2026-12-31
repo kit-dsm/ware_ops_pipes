@@ -26,7 +26,7 @@ def _write_instance(path):
              "DEPOT_AISLE : 0", "DEPOT_LOCATION : bottom", "DISTANCE_AISLE_TO_AISLE : 3",
              "DISTANCE_CELL_TO_CELL : 1", "DISTANCE_TOP_TO_CELL : 1", "DISTANCE_BOTTOM_TO_CELL : 1",
              "DISTANCE_TOP_OR_BOTTOM_TO_DEPOT : 0", "ARTICLE_SECTION"]
-    lines += [f"ID {article} WEIGHT {1 + article % 2}" for article in range(5)] + ["SKU_SECTION"]
+    lines += [f"ID {article} WEIGHT 1" for article in range(5)] + ["SKU_SECTION"]
     lines += [f"ID {article} AISLE {aisle} CELL {cell - 1} QUANTITY 2 LEFT_RIGHT_HAND_SIDE left"
               for article, aisle, cell in LOCATIONS] + ["ORDER_SECTION"]
     for order in ORDERS:
@@ -68,12 +68,13 @@ def _run(tmp_path, monkeypatch, runner_class, excluded=EXCLUDED):
     instances.mkdir()
     _write_instance(instances / "small.txt")
     card = load_and_flatten_data_card(CARD)
-    card.problem_class = "OBSRP"
+    card.problem_class = "OBRSP"
     card.orders["features"].update(order_date=True, due_date=True)
-    card.resources["features"].update(time_per_pick=True, capacities=True, dimensions_type=["weight"])
+    card.resources["features"].update(speed=True, time_per_pick=True, tour_setup_time=True, capacities=True,
+                                      dimensions_type=["items"])
 
     runner = runner_class("small", instances, tmp_path, card, excluded=excluded, verbose=False,
-                         time_limit_sec=5, loader_cls=HesslerIrnichLoader)
+                         time_limit_sec=5, gen_tour=True, loader_cls=HesslerIrnichLoader)
     runner.run_instance(*runner.discover_instances()[0])
     return runner
 
@@ -121,8 +122,12 @@ def test_all_pipelines_have_valid_solutions(tmp_path, monkeypatch):
             with open(target.path, "rb") as file:
                 solution = pickle.load(file)
             jobs = solution.jobs if kind == "scheduling_sol" else None
-            routes = [job.job.route for job in jobs] if jobs else [part.route for part in solution]
+            routes = [job.job.route for job in jobs] if jobs else solution.routes
             check_solution(domain, routes, jobs)
+            # Scattered Ratliff/Rosenthal routing does not create a path.
+            if (kind == "routing_sol" and solution.algo_name != "RatliffRosenthalRoutingNF"
+                    and not all(route.path for route in routes)):
+                raise ValueError("a tour has no path")
         except (FileNotFoundError, ValueError) as error:
             errors[Path(target.path).name] = str(error)
     assert not errors

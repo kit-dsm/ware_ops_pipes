@@ -11,9 +11,7 @@ class DueDate(MultiOrderBatching):
         articles: Articles = load_pickle(self.input()["instance"]["articles"].path)
         resources: Resources = load_pickle(self.input()["instance"]["resources"].path)
         batcher = DueDateBatching(
-            # capacity=resources.resources[0].capacity
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
         )
         return batcher
-

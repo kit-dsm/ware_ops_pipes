@@ -13,7 +13,7 @@ class LSBatchingNNFiFoOrderNr(ConfiguredLocalSearchBatching):
 
     algorithm_card = get_algorithm_card('LSBatchingNNFiFoOrderNr')
 
-    routing_class = resolve_algorithm_class('NearestNeighbourhoodRouting')
+    routing_class = resolve_algorithm_class('NearestNeighborRouting')
     start_batching_class = resolve_algorithm_class(
         'OrderNrFifoBatching'
     )

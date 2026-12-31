@@ -5,26 +5,21 @@ objective: distance
 layout:
   type: conventional
   objects:
-    - name: LayoutParams
+    - name: LayoutParameters
       features:
-        - name: start_node
-        - name: end_node
-        - name: closest_node_to_start
-        - name: dist_pick_locations
         - name: n_aisles
-        - name: n_pick_locations
         - name: n_blocks
           value: 2
-        - name: dist_top_to_pick_location
-        - name: dist_bottom_to_pick_location
-        - name: start_location
-        - name: end_location
-        - name: min_aisle_position
-        - name: max_aisle_position
+        - name: lanes_per_aisle
+          value: 1
+        - name: front_cross_aisle
+        - name: rear_cross_aisle
 
     - name: LayoutNetwork
       features:
         - name: graph
+        - name: start_node
+        - name: end_node
         - name: distance_matrix
         - name: predecessor_matrix
 
@@ -34,7 +29,6 @@ articles:
     - name: Article
       features:
         - name: article_id
-        - name: weight
         - name: volume
 
 orders:
@@ -57,7 +51,6 @@ resources:
       type: human
       features:
         - name: speed
-        - name: time_per_pick
 
       objects:
         - name: PickCart
@@ -72,7 +65,7 @@ resources:
 storage:
   type: dedicated
   objects:
-    - name: StorageLocations
+    - name: Stock
       features:
         - name: amount
         - name: article_id

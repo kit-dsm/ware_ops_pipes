@@ -1,4 +1,4 @@
-from ware_ops_algos.algorithms import ExactCombinedBatchingRouting
+from ware_ops_algos.algorithms import CombinedBatchingRouting
 from ware_ops_pipes.pipelines.templates.template_1 import CombinedBR
 
 
@@ -6,25 +6,10 @@ class CombinedBatchingRoutingAssigning(CombinedBR):
     abstract = False
 
     def _get_inited_router(self):
-        resources = self._load_resources()
-        layout = self._load_layout()
-        layout_network = layout.layout_network
-        graph = layout_network.graph
-
-        router = ExactCombinedBatchingRouting(
-            start_node=layout_network.start_node,
-            end_node=layout_network.end_node,
-            distance_matrix=layout_network.distance_matrix,
-            predecessor_matrix=layout_network.predecessor_matrix,
-            picker=resources.resources,
-            gen_tour=False,
-            gen_item_sequence=True,
+        return CombinedBatchingRouting(
+            self._load_layout(),
+            self._load_resources().pick_cart,
             time_limit=self.pipeline_params.time_limit_sec,
-            node_list=layout_network.node_list,
-            node_to_idx={node: idx for idx, node in enumerate(list(graph.nodes))},
-            idx_to_node={idx: node for idx, node in enumerate(list(graph.nodes))},
+            gen_tour=self.pipeline_params.gen_tour,
+            gen_item_sequence=True,
         )
-        return router
-
-
-
