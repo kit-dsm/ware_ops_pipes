@@ -51,11 +51,11 @@ def test_scattered_tours_have_the_dates_of_their_orders(tmp_path):
             pickle.dump(getattr(domain, name, None), file)
     # Only the files of the step matter, so the steps before it are not built.
     step = SimpleNamespace(input=lambda: {"instance": files}, output=lambda: files)
-    for name in ("_get_inited_router", "_load_resources", "_load_storage", "_load_layout"):
+    for name in ("_get_inited_router", "_load_storage", "_load_layout"):
         setattr(step, name, getattr(RatliffRosenthalNF, name).__get__(step))
     RatliffRosenthalNF.run(step)
 
     with open(files["routing_sol"].path, "rb") as file:
-        routes = [solution.route for solution in pickle.load(file)]
-    jobs = build_jobs(routes, domain.resources)
+        routes = pickle.load(file).routes
+    jobs = build_jobs(routes)
     assert [(job.release_time, job.due_date) for job in jobs] == [(5, 100), (6, 99)]

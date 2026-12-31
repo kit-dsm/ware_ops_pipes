@@ -14,13 +14,13 @@ from cls_luigi.unique_task_pipeline_validator import UniqueTaskPipelineValidator
 from ware_ops_pipes.data_loaders import DataLoader
 from ware_ops_algos.domain_models.base_domain import BaseWarehouseDomain
 from ware_ops_algos.taxonomy.taxonomy import TAXONOMY
-from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgorithmMapper
+from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgoMapper
 from ware_ops_algos.algorithms.algorithm_cards import import_algo_class, load_packaged_algo_cards
 from ware_ops_pipes.pipelines.subproblems.batching.generated.index import (
     CONFIGURED_COMPONENT_MODULES,
 )
 
-from ware_ops_pipes.ranking.ranking import RankingEvaluator
+from ware_ops_pipes.ranking.ranking import PipelineEvaluator
 from ware_ops_pipes.pipelines import set_pipeline_params, inhabit, print_tree
 
 class PipelineRunner(ABC):
@@ -35,7 +35,7 @@ class PipelineRunner(ABC):
             excluded: list | None = None,
             max_pipelines: int = 10,
             verbose: bool = True,
-            ranker=RankingEvaluator,
+            ranker=PipelineEvaluator,
             time_limit_sec: int | None = None,
             gen_tour: bool = False,
             loader_kwargs: dict | None = None,
@@ -126,7 +126,7 @@ class PipelineRunner(ABC):
 
         # Filter applicable algorithms
         t0 = time.perf_counter()
-        domain_algo_mapper = DomainAlgorithmMapper(TAXONOMY)
+        domain_algo_mapper = DomainAlgoMapper(TAXONOMY)
         algos_applicable = domain_algo_mapper.filter(
             algorithms=self.algos,
             instance=self.data_card,

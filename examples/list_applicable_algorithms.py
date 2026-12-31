@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from ware_ops_algos.algorithms.algorithm_cards import load_packaged_algo_cards
-from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgorithmMapper
+from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgoMapper
 from ware_ops_algos.domain_models import load_and_flatten_data_card
 from ware_ops_algos.taxonomy.taxonomy import TAXONOMY
 
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     data_card = load_and_flatten_data_card(ROOT / "data" / "data_cards" / "foodmart.yaml")
     algorithm_cards = load_packaged_algo_cards()
-    applicable = DomainAlgorithmMapper(TAXONOMY).filter(
+    applicable = DomainAlgoMapper(TAXONOMY).filter(
         algorithms=algorithm_cards,
         instance=data_card,
     )

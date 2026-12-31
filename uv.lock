@@ -1951,7 +1951,7 @@ wheels = [
 [[package]]
 name = "ware-ops-algos"
 version = "0.4.0"
-source = { git = "https://github.com/kit-dsm/ware_ops_algos.git?rev=v0.4.0#881fef0fde9fa4dba2a326a9c97160d0ffc934fc" }
+source = { git = "https://github.com/kit-dsm/ware_ops_algos.git?rev=55ed40626fa7d6ee96c89fb39a874697cc6856ba#55ed40626fa7d6ee96c89fb39a874697cc6856ba" }
 dependencies = [
     { name = "alns" },
     { name = "gurobipy" },
@@ -2010,7 +2010,7 @@ requires-dist = [
     { name = "sphinx", marker = "extra == 'docs'" },
     { name = "sphinx-copybutton", marker = "extra == 'docs'" },
     { name = "tqdm", marker = "extra == 'eval'" },
-    { name = "ware-ops-algos", git = "https://github.com/kit-dsm/ware_ops_algos.git?rev=v0.4.0" },
+    { name = "ware-ops-algos", git = "https://github.com/kit-dsm/ware_ops_algos.git?rev=55ed40626fa7d6ee96c89fb39a874697cc6856ba" },
 ]
 provides-extras = ["dev", "eval", "docs"]
 

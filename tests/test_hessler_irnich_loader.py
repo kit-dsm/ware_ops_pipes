@@ -43,7 +43,7 @@ def test_stock_covers_the_orders_if_every_article_has_one_location(tmp_path, dep
     path = tmp_path / "small.txt"
     path.write_text(INSTANCE.format(depot=depot, skus="\n".join(skus)))
     storage = HesslerIrnichLoader(tmp_path).load(path).storage
-    assert [(location.article_id, location.amount) for location in storage.locations] == stock
+    assert [(entry.article_id, entry.amount) for entry in storage.stock] == stock
 
 
 def test_incomplete_files_raise_an_error(tmp_path):

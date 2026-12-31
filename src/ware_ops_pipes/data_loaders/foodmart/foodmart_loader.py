@@ -3,22 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict
 
-import networkx as nx
-from scipy.sparse.csgraph import floyd_warshall
-
-from ware_ops_algos.domain_models.layout.graph_generators import (
-    ExplicitGraphGenerator,
-    distance_matrix_generator_from_shortest_paths,
-)
 from ware_ops_algos.domain_models import (
     Article,
     ArticleType,
     Articles,
+    BaseWarehouseDomain,
     DimensionType,
     LayoutData,
-    LayoutNetwork,
-    LayoutParameters,
-    LayoutType,
     Location,
     Order,
     OrderType,
@@ -27,12 +18,12 @@ from ware_ops_algos.domain_models import (
     Resource,
     Resources,
     ResourceType,
+    Stock,
     StorageLocations,
     StorageType,
     WarehouseInfo,
     WarehouseInfoType,
 )
-from ware_ops_algos.domain_models.base_domain import BaseWarehouseDomain
 from ware_ops_pipes.data_loaders.base import DataLoader
 
 
@@ -95,100 +86,7 @@ class FoodmartLoader(DataLoader):
         }
 
     def build_layout(self, parsed: Dict[str, Any]) -> LayoutData:
-        header = parsed["header"]
-        arcs = parsed["arcs"]
-        shortest_paths = parsed["shortest_paths"]
-        vertices_coords = parsed["vertices_coords"]
-
-        graph_generator = ExplicitGraphGenerator(vertices_coords, arcs)
-        graph_generator.populate_graph()
-        graph = graph_generator.G
-
-        depot_idx = header["DepartingDepot"]
-        end_idx = header["ArrivalDepot"]
-
-        start_node = vertices_coords[depot_idx][:2]
-        end_node = vertices_coords[end_idx][:2]
-
-        shortest_paths_coords = {}
-        for (start_idx, end_idx), distance in shortest_paths.items():
-            x_start, y_start = vertices_coords[start_idx][:2]
-            x_end, y_end = vertices_coords[end_idx][:2]
-
-            shortest_paths_coords[
-                ((x_start, y_start), (x_end, y_end))
-            ] = distance
-
-        distance_matrix = distance_matrix_generator_from_shortest_paths(
-            graph,
-            shortest_paths_coords,
-        )
-
-        nodes = list(graph.nodes())
-        adjacency = nx.to_scipy_sparse_array(
-            graph,
-            nodelist=nodes,
-            weight="weight",
-            dtype=float,
-        )
-
-        _, predecessors = floyd_warshall(
-            adjacency,
-            directed=False,
-            return_predecessors=True,
-        )
-
-        intersection_nodes = [
-            (x, y)
-            for x, y, node_type in vertices_coords.values()
-            if node_type == "intersection"
-        ]
-
-        min_aisle_position = (
-            min(y for _, y in intersection_nodes)
-            if intersection_nodes
-            else 0
-        )
-        max_aisle_position = max(y for _, y, _ in vertices_coords.values())
-        n_aisles = int(max(x for x, _, _ in vertices_coords.values()))
-
-        closest_node_to_start = (
-            distance_matrix[start_node]
-            .drop(labels=[start_node, end_node])
-            .idxmin()
-        )
-
-        layout_parameters = LayoutParameters(
-            n_aisles=n_aisles,
-            n_pick_locations=max_aisle_position,
-            dist_top_to_pick_location=0,
-            dist_bottom_to_pick_location=0,
-            dist_start=0,
-            dist_end=0,
-            dist_pick_locations=0,
-            dist_aisle=0,
-            n_blocks=2,
-            start_location=start_node,
-            end_location=end_node,
-        )
-
-        layout_network = LayoutNetwork(
-            graph=graph,
-            distance_matrix=distance_matrix,
-            predecessor_matrix=predecessors,
-            closest_node_to_start=closest_node_to_start,
-            min_aisle_position=min_aisle_position,
-            max_aisle_position=max_aisle_position,
-            start_node=start_node,
-            end_node=end_node,
-            node_list=nodes,
-        )
-
-        return LayoutData(
-            tpe=LayoutType.CONVENTIONAL,
-            graph_data=layout_parameters,
-            layout_network=layout_network,
-        )
+        return self._layout_from_vertices(parsed)
 
     def build_domain_with_layout(
         self,
@@ -199,9 +97,8 @@ class FoodmartLoader(DataLoader):
 
         storage = StorageLocations(
             tpe=StorageType.DEDICATED,
-            locations=parsed["locations"],
+            stock=parsed["stock"],
         )
-        storage.build_article_location_mapping()
 
         articles = Articles(
             tpe=ArticleType.STANDARD,
@@ -213,12 +110,9 @@ class FoodmartLoader(DataLoader):
             orders=parsed["orders"],
         )
 
-        capacity = header["B_CapaBox"] * header["K_NbBoxesTrolley"]
-
         pick_cart = PickCart(
-            n_dimension=1,
             capacities=[header["B_CapaBox"]],
-            dimensions=[DimensionType.ITEMS],
+            dimensions_type=[DimensionType.ITEMS],
             n_boxes=header["K_NbBoxesTrolley"],
             box_can_mix_orders=False,
         )
@@ -227,8 +121,7 @@ class FoodmartLoader(DataLoader):
             tpe=ResourceType.HUMAN,
             resources=[
                 Resource(
-                    id=0,
-                    capacity=capacity,
+                    resource_id=0,
                     speed=1.0,
                     pick_cart=pick_cart,
                 )
@@ -271,7 +164,7 @@ class FoodmartLoader(DataLoader):
         sku_entries = []
         order_entries = []
         arcs = []
-        locations = []
+        stock = []
         shortest_paths = {}
         vertices_coords = {}
 
@@ -359,7 +252,7 @@ class FoodmartLoader(DataLoader):
         for _ in range(header["NbOrders"]):
             parts = next_data_line().split()
 
-            order_number = int(parts[0])
+            order_id = int(parts[0])
             nb_products_in_order = int(parts[2])
 
             idx = 3
@@ -379,7 +272,7 @@ class FoodmartLoader(DataLoader):
 
             order_entries.append(
                 Order.from_dict(
-                    order_number,
+                    order_id,
                     {
                         "order_positions": positions,
                     },
@@ -471,10 +364,9 @@ class FoodmartLoader(DataLoader):
         for article_id, location_id in sku_entries:
             x, y, _ = vertices_coords.get(location_id, (0, 0, ""))
 
-            locations.append(
-                Location(
-                    x=x,
-                    y=y,
+            stock.append(
+                Stock(
+                    Location((x, y)),
                     article_id=article_id,
                     amount=self.ASSUMED_STOCK,
                 )
@@ -483,7 +375,7 @@ class FoodmartLoader(DataLoader):
         return {
             "header": header,
             "articles": articles,
-            "locations": locations,
+            "stock": stock,
             "orders": order_entries,
             "arcs": arcs,
             "shortest_paths": shortest_paths,

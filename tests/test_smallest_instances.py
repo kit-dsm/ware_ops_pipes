@@ -7,7 +7,6 @@ test_all_pipelines.py runs the pipelines.
 
 import csv
 import os
-from dataclasses import replace
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -17,14 +16,14 @@ from ware_ops_algos.algorithms import (
     BatchObject, ClarkAndWrightBatching, ClosestToDepotSeed, DueDateBatching, EDDScheduling, FifoBatching,
     GreedyItemAssignment, LargestGapRouting, LocalSearchBatching, LPTScheduling, MidpointRouting,
     MinDistanceSimilarity, MinMaxItemAssignment, MinMinItemAssignment, NearestNeighborItemAssignment,
-    NearestNeighbourhoodRouting, OrderNrFifoBatching, RatliffRosenthalRouting, ReturnRouting,
-    SeedBatching, SharedArticlesSimilarity, SinglePositionItemAssignment, SPTScheduling, SShapeRouting,
+    NearestNeighborRouting, OrderNrFifoBatching, RatliffRosenthalRouting, ReturnRouting,
+    SeedBatching, SharedArticlesSimilarity, SinglePosItemAssignment, SPTScheduling, SShapeRouting,
     check_solution,
 )
 from ware_ops_algos.algorithms.algorithm_cards import load_packaged_algo_cards
 from ware_ops_algos.algorithms.batching.moves import ShiftNeighborhood, SwapNeighborhood
 from ware_ops_algos.algorithms.scheduling.scheduling import build_jobs
-from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgorithmMapper
+from ware_ops_algos.domain_algo_mapper.domain_algo_mapper import DomainAlgoMapper
 from ware_ops_algos.domain_models import load_and_flatten_data_card
 from ware_ops_algos.taxonomy.taxonomy import TAXONOMY
 
@@ -87,10 +86,10 @@ def _optimum(name, instance):
 
 # The names are those of the algorithm cards.
 ASSIGNMENTS = {"GreedyIA": GreedyItemAssignment, "NNIA": NearestNeighborItemAssignment,
-               "SinglePosIA": SinglePositionItemAssignment, "MinMinIA": MinMinItemAssignment,
+               "SinglePosIA": SinglePosItemAssignment, "MinMinIA": MinMinItemAssignment,
                "MinMaxIA": MinMaxItemAssignment}
 ROUTERS = {"SShape": SShapeRouting, "Return": ReturnRouting, "Midpoint": MidpointRouting,
-           "LargestGap": LargestGapRouting, "NearestNeighbourhood": NearestNeighbourhoodRouting,
+           "LargestGap": LargestGapRouting, "NearestNeighbourhood": NearestNeighborRouting,
            "RatliffRosenthal": RatliffRosenthalRouting}
 SCHEDULERS = [SPTScheduling, LPTScheduling, EDDScheduling]
 
@@ -98,26 +97,8 @@ SCHEDULERS = [SPTScheduling, LPTScheduling, EDDScheduling]
 def _applicable(card):
     """The names of the algorithms that the runner would use for this set."""
     data_card = load_and_flatten_data_card(ROOT / f"data/data_cards/{card}.yaml")
-    cards = DomainAlgorithmMapper(TAXONOMY).filter(load_packaged_algo_cards(), data_card)
+    cards = DomainAlgoMapper(TAXONOMY).filter(load_packaged_algo_cards(), data_card)
     return {card.algo_name for card in cards}
-
-
-def _routing(domain, router):
-    """The arguments of a router, as in the pipeline components."""
-    network, parameters = domain.layout.layout_network, domain.layout.graph_data
-    nodes = list(network.graph.nodes)
-    aisles = {} if router is not RatliffRosenthalRouting else dict(
-        n_aisles=parameters.n_aisles, n_pick_locations=parameters.n_pick_locations,
-        dist_aisle=parameters.dist_aisle, dist_pick_locations=parameters.dist_pick_locations,
-        dist_aisle_location=parameters.dist_bottom_to_pick_location,
-        dist_start=parameters.dist_start, dist_end=parameters.dist_end)
-    return dict(
-        start_node=network.start_node, end_node=network.end_node,
-        closest_node_to_start=network.closest_node_to_start,
-        min_aisle_position=network.min_aisle_position, max_aisle_position=network.max_aisle_position,
-        distance_matrix=network.distance_matrix, predecessor_matrix=network.predecessor_matrix,
-        picker=domain.resources.resources, node_list=network.node_list,
-        node_to_idx={node: i for i, node in enumerate(nodes)}, idx_to_node=dict(enumerate(nodes)), **aisles)
 
 
 def _assigned_orders(domain, applicable):
@@ -125,17 +106,14 @@ def _assigned_orders(domain, applicable):
     for name in ASSIGNMENTS.keys() & applicable:
         options = {
             "GreedyIA": {},
-            "SinglePosIA": dict(distance_matrix=network.distance_matrix,
-                                routing_class=RatliffRosenthalRouting,
-                                routing_class_kwargs=_routing(domain, RatliffRosenthalRouting)),
+            "SinglePosIA": dict(routing_class=RatliffRosenthalRouting, layout=domain.layout),
         }.get(name, dict(distance_matrix=network.distance_matrix, start_node=network.start_node))
-        orders = ASSIGNMENTS[name](domain.storage, **options).solve(domain.orders.orders).resolved_orders
-        yield name, orders
+        yield name, ASSIGNMENTS[name](domain.storage, **options).solve(domain.orders.orders).warehouse_orders
 
 
 def _batchings(domain, applicable):
     """Priority rules, savings, seeds and local search, with the routers of the configured components."""
-    cart, articles = domain.resources.resources[0].pick_cart, domain.articles
+    cart, articles = domain.resources.pick_cart, domain.articles
     if cart is None:  # one order, so there is nothing to batch
         yield "one tour per order", None
         return
@@ -146,7 +124,7 @@ def _batchings(domain, applicable):
             yield name, batching(cart, articles)
     for name in ("SShape", "NearestNeighbourhood", "RatliffRosenthal"):
         if name in applicable:
-            inner = dict(routing_class=ROUTERS[name], routing_class_kwargs=_routing(domain, ROUTERS[name]))
+            inner = dict(routing_class=ROUTERS[name], layout=domain.layout)
             yield f"ClarkAndWright {name}", ClarkAndWrightBatching(cart, articles, **inner)
             yield f"LocalSearch {name}", LocalSearchBatching(
                 cart, articles, **inner, start_batching_class=OrderNrFifoBatching,
@@ -158,14 +136,13 @@ def _batchings(domain, applicable):
 
 def _solutions(domain, applicable):
     """Yields the name and the tours of every combination."""
-    routers = {name: ROUTERS[name](**_routing(domain, ROUTERS[name])) for name in ROUTERS.keys() & applicable}
+    routers = {name: ROUTERS[name](domain.layout, gen_tour=True) for name in ROUTERS.keys() & applicable}
     for assignment, orders in _assigned_orders(domain, applicable):
         for batching, algorithm in _batchings(domain, applicable):
             batches = (algorithm.solve(orders).batches if algorithm else
                        [BatchObject(number, [order]) for number, order in enumerate(orders)])
             for name, router in routers.items():
-                yield (f"{assignment}, {batching}, {name}",
-                       [replace(router.solve(batch.pick_positions).route, batch=batch) for batch in batches])
+                yield f"{assignment}, {batching}, {name}", router.solve_batches(batches).routes
 
 
 @pytest.mark.parametrize(("name", "loader", "card", "instance"), INSTANCES)
@@ -182,11 +159,11 @@ def test_no_result_is_better_than_the_optimum(name, loader, card, instance, tmp_
         # The optimum is the total time of all tours, if every order is on time.
         setup = domain.resources.resources[0].tour_setup_time
         for scheduler in SCHEDULERS:
-            jobs = scheduler(domain.resources).solve(build_jobs(routes, domain.resources)).jobs
+            jobs = scheduler(domain.resources).solve(build_jobs(routes)).jobs
             check_solution(domain, routes, jobs)
             if not any(job.tardiness for job in jobs):
                 values[f"{solution}, {scheduler.__name__}"] = sum(
-                    job.job.processing_time + setup for job in jobs)
+                    job.processing_time + setup for job in jobs)
     optimum = _optimum(name, instance)
     assert values
     better = {solution: value for solution, value in values.items() if value < optimum * (1 - 1e-6)}

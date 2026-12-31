@@ -32,20 +32,20 @@ SHORT_NAMES: dict[str, str] = {
     "ClosestDepotMaxSharedArticlesSeedBatching": "SEEDCDMaxArticles",
     "closest_to_depot_min_distance_SeedBatching": "SEEDCDMinDist",
     "RatliffRosenthalSavingsBatching": "SavingsRR",
-    "NearestNeighbourhoodRouting_SavingsBatching": "SavingsNN",
+    "NearestNeighborRouting_SavingsBatching": "SavingsNN",
     "SShapeRouting_SavingsBatching": "SavingsSShape",
     "RatliffRosenthalRouting_SavingsBatching": "SavingsRR",
     "ClarkAndWrightRR": "SavingsRR",
     "ClarkAndWrightNN": "SavingsNN",
     "RatliffRosenthalRouting_OrderNrFiFoBatching_LocalSearchBatching": "LSFiFoRR",
     "RatliffRosenthalRouting_RandomBatching_LocalSearchBatching": "LSRANDRR",
-    "NearestNeighbourhoodRouting_RandomBatching_LocalSearchBatching": "LSRANDNN",
+    "NearestNeighborRouting_RandomBatching_LocalSearchBatching": "LSRANDNN",
     "LSBatchingNNRand": "LSRANDNN",
-    "NearestNeighbourhoodRouting_FiFoBatching_LocalSearchBatching": "LSFiFoNN",
-    "NearestNeighbourhoodRouting_DueDateBatching_LocalSearchBatching": "LSDueDateNN",
+    "NearestNeighborRouting_FiFoBatching_LocalSearchBatching": "LSFiFoNN",
+    "NearestNeighborRouting_DueDateBatching_LocalSearchBatching": "LSDueDateNN",
     "LSBatchingNNDueDate": "LSDueDateNN",
     "LSBatchingNNFiFo": "LSFiFoNN",
-    "NearestNeighbourhoodRouting_OrderNrFiFoBatching_LocalSearchBatching": "LSOrdNrNN",
+    "NearestNeighborRouting_OrderNrFiFoBatching_LocalSearchBatching": "LSOrdNrNN",
     "LSBatchingNNFiFoOrderNr": "LSOrdNrNN",
     "RawPickListGeneration": "RawInput",
     "SShapeRouting": "SShape",
@@ -56,7 +56,7 @@ SHORT_NAMES: dict[str, str] = {
     "ReturnRouting": "RET",
     "Return": "RET",
     "RatliffRosenthal": "RR",
-    "NearestNeighbourhoodRouting": "NN",
+    "NearestNeighborRouting": "NN",
     "NearestNeighbourhood": "NN",
     "ExactTSPRoutingDistance": "TSP",
     "MinMinItemAssignment": "MinMinIA",
@@ -120,8 +120,8 @@ DISPLAY_INSTANCE_NAMES = {
 }
 
 PROBLEM_TYPE_MAP = {
-    "SPRP": "SPRP",
-    "SPRP-SS": "SPRP",
+    "SPRP": "PRP",
+    "SPRP-SS": "PRP",
     "BahceciOencan": "OBRP",
     "HennWaescher": "OBRP",
     "MuterOencan": "OBRP",
@@ -131,17 +131,17 @@ PROBLEM_TYPE_MAP = {
 }
 
 INSTANCE_PROBLEM_MAP = {
-    "SPRP": "SPRP",
-    "SPRP-SS": "SPRP",
+    "SPRP": "PRP",
+    "SPRP-SS": "PRP",
     "BahceciOencan": "OBRP",
     "HennWaescherUniform": "OBRP",
     "HennWaescherClassBased": "OBRP",
     "HennWaescher": "OBRP",
     "MuterOencan": "OBRP",
     "FoodmartData": "OBRP",
-    "KrisSmallDataCorrected": "OBSRP",
-    "KrisLargeData": "OBSRP",
-    "Kris": "OBSRP",
+    "KrisSmallDataCorrected": "OBRSP",
+    "KrisLargeData": "OBRSP",
+    "Kris": "OBRSP",
 }
 
 # ===========================================================================

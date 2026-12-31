@@ -9,10 +9,10 @@ import pandas as pd
 from cls_luigi.inhabitation_task import ClsParameter
 
 
-from ware_ops_algos.algorithms.algorithm_interfaces import CombinedRoutingSolution, RoutingSolution, ItemAssignmentSolution, \
+from ware_ops_algos.algorithms.algorithm_interfaces import RoutingSolution, ItemAssignmentSolution, \
     BatchObject
 from ware_ops_algos.algorithms import Batching, Routing, \
-    BatchingSolution, ItemAssignment, RoutingBatchingAssigning, build_jobs, PriorityScheduler
+    BatchingSolution, ItemAssignment, RatliffRosenthalRoutingNF, RoutingBatchingAssigning, build_jobs, PriorityScheduler
 from ware_ops_algos.domain_models import OrdersDomain, Resources, LayoutData, Articles, StorageLocations
 from ware_ops_algos.domain_models.base_domain import BaseWarehouseDomain
 from ware_ops_pipes.pipelines import BaseComponent
@@ -46,6 +46,7 @@ class LayoutLoader(BaseComponent):
             "loader": self.pipeline_params.loader_name,
             "loader_kwargs": self.pipeline_params.loader_kwargs(),
             "layout_signature": loader.layout_signature(parsed),
+            "gen_tour": self.pipeline_params.gen_tour,
         }
 
         raw = json.dumps(payload, sort_keys=True, default=str)
@@ -76,7 +77,7 @@ class LayoutLoader(BaseComponent):
         t_build = time.perf_counter() - t1
 
         if not self.pipeline_params.gen_tour:
-            # layout.layout_network.graph = None
+            # Only the path of a tour needs it, and it takes much space in the file.
             layout.layout_network.predecessor_matrix = None
 
         target = self.output()["layout"]
@@ -187,7 +188,6 @@ class AbstractItemAssignment(BaseComponent):
         selector = self.get_inited_item_assigner()
 
         ia_sol = selector.solve(orders_domain.orders)
-        orders_domain.orders = ia_sol.resolved_orders
         dump_pickle(self.output()["item_assignment_sol"].path, ia_sol)
 
 
@@ -218,12 +218,10 @@ class SingleOrderBatching(AbstractBatching):
             self.input()["item_assignment_sol"]["item_assignment_sol"].path
         )
 
-        resolved_orders = ia_sol.resolved_orders
-
-        batches = []
-        for order in resolved_orders:
-            batch = BatchObject(batch_id=0, orders=[order])
-            batches.append(batch)
+        batches = [
+            BatchObject(batch_id=number, orders=[order])
+            for number, order in enumerate(ia_sol.warehouse_orders)
+        ]
 
         batching_solution = BatchingSolution(batches=batches)
         batching_solution.execution_time = 0
@@ -247,9 +245,7 @@ class MultiOrderBatching(AbstractBatching):
         ia_sol: ItemAssignmentSolution = load_pickle(
             self.input()["item_assignment_sol"]["item_assignment_sol"].path
         )
-        resolved_orders = ia_sol.resolved_orders
-
-        batching_sol: BatchingSolution = batcher.solve(resolved_orders)
+        batching_sol: BatchingSolution = batcher.solve(ia_sol.warehouse_orders)
 
         if batcher.__class__.__name__ in [
             "SeedBatching",
@@ -316,17 +312,9 @@ class PickerRouting(AbstractPickerRouting):
             self.input()["batching_sol"]["batching_sol"].path
         )
 
-        routing_sols = []
-
-        for i, batch in enumerate(batching_sol.batches):
-            routing_solution = router.solve(batch.pick_positions)
-            routing_solution.route.batch = batch
-            routing_sols.append(routing_solution)
-            router.reset_parameters()
-
         dump_pickle(
             self.output()["routing_sol"].path,
-            routing_sols,
+            router.solve_batches(batching_sol.batches),
         )
 
 
@@ -340,25 +328,9 @@ class CombinedIAR(AbstractPickerRouting):
 
     def run(self):
         orders_domain: OrdersDomain = load_pickle(self.input()["instance"]["orders"].path)
-        orders = orders_domain.orders
-        router: Routing = self._get_inited_router()
+        router: RatliffRosenthalRoutingNF = self._get_inited_router()
         # Every order takes its goods from the stock, so that the next ones see only what is left.
-        stock = router.storage_locations.copy(
-            position.article_id for order in orders for position in order.order_positions)
-        router.storage_locations = stock
-        routing_sols = []
-        for order in orders:
-            routing_solution = router.solve(list(order.order_positions))
-            # The router knows only the order positions, and these have no dates.
-            picked_order, = routing_solution.route.batch.orders
-            picked_order.order_date = order.order_date
-            picked_order.due_date = order.due_date
-            stock.take(picked_order.pick_positions)
-            routing_sols.append(routing_solution)
-
-            router.reset_parameters()
-
-        dump_pickle(self.output()["routing_sol"].path, routing_sols)
+        dump_pickle(self.output()["routing_sol"].path, router.solve_orders(orders_domain.orders))
 
 
 class CombinedBR(AbstractPickerRouting):
@@ -379,11 +351,10 @@ class CombinedBR(AbstractPickerRouting):
 
     def run(self):
         ia_sol: ItemAssignmentSolution = load_pickle(self.input()["item_assignment_sol"]["item_assignment_sol"].path)
-        resolved_orders = ia_sol.resolved_orders
 
         router = self._get_inited_router()
-        combined_solution: CombinedRoutingSolution = router.solve(resolved_orders)
-        dump_pickle(self.output()["routing_sol"].path, combined_solution)
+        routing_sol: RoutingSolution = router.solve(ia_sol.warehouse_orders)
+        dump_pickle(self.output()["routing_sol"].path, routing_sol)
 
     def _get_inited_router(self, start_node: tuple[float, float] | None = None) -> RoutingBatchingAssigning:
         ...
@@ -408,17 +379,9 @@ class AbstractScheduling(BaseComponent):
         }
 
     def run(self):
-        routing_solutions = load_pickle(
-            self.input()["routing_sol"]["routing_sol"].path
-        )
-        resources = self._load_resources()
+        routing_sol: RoutingSolution = self._load_routing_solution()
 
-        if isinstance(routing_solutions, CombinedRoutingSolution):
-            routes = routing_solutions.routes
-        else:
-            routes = [routing_solution.route for routing_solution in routing_solutions]
-
-        jobs = build_jobs(routes, resources)
+        jobs = build_jobs(routing_sol.routes)
         scheduler = self._get_inited_scheduler()
         scheduling_solution = scheduler.solve(jobs)
         scheduler_algo_name = scheduler.__class__.__name__
@@ -439,7 +402,7 @@ class AbstractScheduling(BaseComponent):
     def _load_orders(self) -> OrdersDomain:
         return load_pickle(self.input()["instance"]["orders"].path)
 
-    def _load_routing_solution(self):
+    def _load_routing_solution(self) -> RoutingSolution:
         return load_pickle(self.input()["routing_sol"]["routing_sol"].path)
 
 
@@ -496,12 +459,12 @@ class AbstractResultAggregation(BaseComponent):
                 storage = load_pickle(instance_task.output()["storage"].path)
                 layout = load_pickle(instance_task.output()["layout"].path)
 
-                gd = getattr(layout, "graph_data", None)
+                parameters = layout.layout_parameters
                 features = {
                     "n_orders": len(orders.orders),
-                    "n_pick_locations": getattr(gd, "n_pick_locations", None),
-                    "n_aisles": getattr(gd, "n_aisles", None),
-                    "n_blocks": getattr(gd, "n_blocks", None),
+                    "n_pick_locations": getattr(parameters, "n_pick_locations", None),
+                    "n_aisles": getattr(parameters, "n_aisles", None),
+                    "n_blocks": getattr(parameters, "n_blocks", None),
                     "n_resources": len(resources.resources),
                     "storage_type": getattr(storage, "get_type_value", lambda: None)(),
                 }
@@ -573,39 +536,23 @@ class AbstractResultAggregation(BaseComponent):
         return None
 
     @staticmethod
-    def _compute_tour_summary_from_list(routing_sols: list[RoutingSolution]) -> dict:
-        """Build tour distance summary from a list of RoutingSolution."""
-        tour_distances = {}
-        routing_times = {}
-        total_distance = 0
-
-        for tour_id, sol in enumerate(routing_sols):
-            routing_times[f"tour_{tour_id}_time"] = sol.execution_time
-            distance = float(sol.route.distance)
-            tour_distances[f"tour_{tour_id}_distance"] = distance
-            total_distance += distance
-
-        return {
-            "tour_distances": tour_distances,
-            "total_distance": float(total_distance),
-            "time_per_tour": routing_times,
+    def _compute_tour_summary(routing_sol: RoutingSolution) -> dict:
+        """The distance of each tour, and the time for each of them or for all together."""
+        distances = [float(route.distance) for route in routing_sol.routes]
+        summary = {
+            "tour_distances": {
+                f"tour_{number}_distance": distance for number, distance in enumerate(distances)
+            },
+            "total_distance": float(sum(distances)),
         }
-
-    @staticmethod
-    def _compute_tour_summary_from_combined(combined_sol: CombinedRoutingSolution) -> dict:
-        """Build tour distance summary from a CombinedRoutingSolution."""
-        tour_distances = {}
-        total_distance = 0
-        for tour_id, sol in enumerate(combined_sol.routes):
-            distance = float(sol.distance)
-            tour_distances[f"tour_{tour_id}_distance"] = distance
-            total_distance += distance
-
-        return {
-            "tour_distances": tour_distances,
-            "total_distance": float(total_distance),
-            "execution_time": combined_sol.execution_time,
-        }
+        if routing_sol.execution_times:
+            summary["time_per_tour"] = {
+                f"tour_{number}_time": seconds
+                for number, seconds in enumerate(routing_sol.execution_times)
+            }
+        else:
+            summary["execution_time"] = routing_sol.execution_time
+        return summary
 
 
 class ResultAggregationDistance(AbstractResultAggregation):
@@ -625,12 +572,7 @@ class ResultAggregationDistance(AbstractResultAggregation):
         if routing_entry is None:
             raise ValueError("No routing solution found in the task graph.")
 
-        sol = routing_entry["solution"]
-
-        if isinstance(sol, list):
-            summary["tours_summary"] = self._compute_tour_summary_from_list(sol)
-        elif isinstance(sol, CombinedRoutingSolution):
-            summary["tours_summary"] = self._compute_tour_summary_from_combined(sol)
+        summary["tours_summary"] = self._compute_tour_summary(routing_entry["solution"])
 
         dump_json(self.output()["summary"].path, summary)
 
@@ -653,8 +595,8 @@ class ResultAggregationDueDate(AbstractResultAggregation):
         for sj in scheduled_jobs:
             job = sj.job
 
-            for order_number in job.order_numbers:
-                order = order_by_id.get(order_number)
+            for order_id in job.order_ids:
+                order = order_by_id.get(order_id)
                 if order is None:
                     continue
                 if order.due_date is None:
@@ -663,15 +605,15 @@ class ResultAggregationDueDate(AbstractResultAggregation):
                 lateness = sj.end_time - order.due_date
 
                 records.append({
-                    "order_number": order_number,
+                    "order_id": order_id,
                     "job_id": job.job_id,
-                    "picker_id": sj.picker_id,
+                    "resource_id": sj.resource_id,
                     "arrival_time": order.order_date,
                     "release_time": job.release_time,
                     "start_time": sj.start_time,
                     "completion_time": sj.end_time,
                     "due_date": order.due_date,
-                    "processing_time": job.processing_time,
+                    "processing_time": sj.processing_time,
                     "distance": job.distance,
                     "n_picks": job.n_picks,
                     "lateness": lateness,
@@ -690,11 +632,11 @@ class ResultAggregationDueDate(AbstractResultAggregation):
 
             records.append({
                 "job_id": job.job_id,
-                "picker_id": sj.picker_id,
+                "resource_id": sj.resource_id,
                 "release_time": job.release_time,
                 "start_time": sj.start_time,
                 "end_time": sj.end_time,
-                "processing_time": job.processing_time,
+                "processing_time": sj.processing_time,
                 "due_date": job.due_date,
                 "lateness": sj.lateness,
                 "tardiness": sj.tardiness,
@@ -712,11 +654,7 @@ class ResultAggregationDueDate(AbstractResultAggregation):
         # --- Routing distances from graph ---
         routing_entry = collected.get("routing")
         if routing_entry is not None:
-            sol = routing_entry["solution"]
-            if isinstance(sol, list):
-                summary["tours_summary"] = self._compute_tour_summary_from_list(sol)
-            elif isinstance(sol, CombinedRoutingSolution):
-                summary["tours_summary"] = self._compute_tour_summary_from_combined(sol)
+            summary["tours_summary"] = self._compute_tour_summary(routing_entry["solution"])
 
         # --- Scheduling / due-date ranking ---
         scheduling_entry = collected.get("scheduling")
@@ -750,13 +688,16 @@ class ResultAggregationDueDate(AbstractResultAggregation):
 
         df_jobs = self._scheduled_jobs_to_frame(scheduled_jobs)
 
-        summary["makespan"] = float(df_jobs["end_time"].max())
+        # A tour starts with its setup, and the picker leaves the start point after it.
         resources = load_pickle(self.input()["instance"]["resources"].path)
-        setup = resources.resources[0].tour_setup_time
-        summary["total_time"] = float(df_jobs["processing_time"].sum() + setup * len(df_jobs))
+        setup = df_jobs["resource_id"].map(
+            {resource.resource_id: resource.tour_setup_time for resource in resources.resources}
+        )
+        summary["makespan"] = float(df_jobs["end_time"].max() - (df_jobs["start_time"] - setup).min())
+        summary["total_time"] = float((df_jobs["processing_time"] + setup).sum())
 
         picker_util = (
-            df_jobs.groupby("picker_id")["processing_time"]
+            df_jobs.groupby("resource_id")["processing_time"]
             .sum()
             .to_dict()
         )
@@ -765,60 +706,3 @@ class ResultAggregationDueDate(AbstractResultAggregation):
         }
 
         dump_json(self.output()["summary"].path, summary)
-
-
-
-if __name__ == "__main__":
-    from luigi.task import flatten
-
-    from pathlib import Path
-    from ware_ops_pipes.data_loaders import HesslerIrnichLoader
-
-    from ware_ops_pipes.synthesis.runner import PipelineRunner, collect_from_graph
-
-
-    class HesslerIrnichRunner(PipelineRunner):
-        """Runner for Hessler-Irnich format instances"""
-
-        def __init__(self, instance_set_name: str, instances_dir: Path, cache_dir: Path,
-                     project_root: Path, **kwargs):
-            super().__init__(instance_set_name, instances_dir, cache_dir, project_root, **kwargs)
-            self.loader = HesslerIrnichLoader(str(instances_dir), str(cache_dir))
-
-        def discover_instances(self) -> list[tuple[str, list[Path]]]:
-            instances = []
-            for filepath in self.instances_dir.glob("*.txt"):
-                if filepath.is_file():
-                    instances.append((filepath.stem, [filepath]))
-            return instances
-
-        def load_domain(self, instance_name: str, file_paths: list[Path]) -> BaseWarehouseDomain:
-            return self.loader.load(file_paths[0].name, use_cache=True)
-
-    def print_tree(task, indent='', last=True):
-        name = task.__class__.__name__
-        result = '\n' + indent
-        if last:
-            result += '└─--'
-            indent += '    '
-        else:
-            result += '|---'
-            indent += '|   '
-        result += '[{0}]'.format(name)
-        children = flatten(task.requires())
-        for index, child in enumerate(children):
-            result += print_tree(child, indent, (index + 1) == len(children))
-        return result
-
-    PROJECT_ROOT = Path(__file__).parent.parent
-    DATA_DIR = PROJECT_ROOT / "data"
-
-    instances_base = DATA_DIR / "instances"
-    cache_base = DATA_DIR / "instances" / "caches"
-
-    instance_set = "SPRP"  # SPRP-SS
-
-    runner = HesslerIrnichRunner(instance_set, instances_base / instance_set,
-                                 cache_base / instance_set, PROJECT_ROOT, verbose=True)
-
-    runner.run_all()

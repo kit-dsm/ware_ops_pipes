@@ -67,7 +67,7 @@ OBJECTIVE_TO_METRIC: dict[str, type[Metric]] = {
 }
 
 
-class RankingEvaluator:
+class PipelineEvaluator:
     """
     Evaluates pipeline summaries according to the objective declared in the data card.
     """

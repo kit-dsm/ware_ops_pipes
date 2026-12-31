@@ -13,4 +13,4 @@ class ClarkAndWrightNN(ConfiguredClarkAndWrightBatching):
 
     algorithm_card = get_algorithm_card('ClarkAndWrightNN')
 
-    routing_class = resolve_algorithm_class('NearestNeighbourhoodRouting')
+    routing_class = resolve_algorithm_class('NearestNeighborRouting')

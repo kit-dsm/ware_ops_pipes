@@ -30,7 +30,7 @@ class LargestOrderFirstBatchingComponent(MultiOrderBatching):
             self.input()["instance"]["resources"].path
         )
         return LargestOrderFirstBatching(
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
         )
 

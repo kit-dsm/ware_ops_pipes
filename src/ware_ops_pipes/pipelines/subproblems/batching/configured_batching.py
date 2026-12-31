@@ -6,7 +6,7 @@ from ware_ops_algos.algorithms import (
     LocalSearchBatching,
     SeedBatching,
     ClosestToDepotSeed,
-    MinDistanceSimilarity, RatliffRosenthalRouting, ClarkAndWrightBatching,
+    MinDistanceSimilarity, ClarkAndWrightBatching,
 )
 from ware_ops_algos.domain_models import Articles, LayoutData, Resources
 from ware_ops_pipes.pipelines.io_helpers import load_pickle
@@ -40,7 +40,7 @@ class ConfiguredSeedBatching(MultiOrderBatching):
         similarity_measure = self._create_similarity_measure(network)
 
         return SeedBatching(
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
             seed_criterion=seed_criterion,
             similarity_measure=similarity_measure,
@@ -55,7 +55,7 @@ class ConfiguredSeedBatching(MultiOrderBatching):
         if self.seed_criterion_cls is ClosestToDepotSeed:
             return self.seed_criterion_cls(
                 distance_matrix=network.distance_matrix,
-                start_node=network.closest_node_to_start,
+                start_node=network.start_node,
             )
 
         return self.seed_criterion_cls()
@@ -110,74 +110,16 @@ class ConfiguredLocalSearchBatching(MultiOrderBatching):
                 "neighborhood_classes."
             )
 
-        routing_kwargs = self._create_routing_kwargs(
-            layout=layout,
-            resources=resources,
-        )
-
         return LocalSearchBatching(
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
             routing_class=self.routing_class,
-            routing_class_kwargs=routing_kwargs,
+            layout=layout,
             start_batching_class=self.start_batching_class,
             neighborhood_classes=self.neighborhood_classes,
             time_limit=self.pipeline_params.time_limit_sec,
             verbose=False,
         )
-
-    def _create_routing_kwargs(
-            self,
-            layout: LayoutData,
-            resources: Resources,
-    ) -> dict:
-        network = layout.layout_network
-        graph_nodes = list(network.graph.nodes)
-
-        kwargs = {
-            "start_node": network.start_node,
-            "end_node": network.end_node,
-            "closest_node_to_start": network.closest_node_to_start,
-            "min_aisle_position": network.min_aisle_position,
-            "max_aisle_position": network.max_aisle_position,
-            "distance_matrix": network.distance_matrix,
-            "predecessor_matrix": network.predecessor_matrix,
-            "picker": resources.resources,
-            "gen_tour": self.pipeline_params.gen_tour,
-            "gen_item_sequence": self.pipeline_params.gen_tour,
-            "node_list": network.node_list,
-            "node_to_idx": {
-                node: idx
-                for idx, node in enumerate(graph_nodes)
-            },
-            "idx_to_node": {
-                idx: node
-                for idx, node in enumerate(graph_nodes)
-            },
-        }
-
-        if self.routing_class is RatliffRosenthalRouting:
-            graph_params = layout.graph_data
-
-            kwargs.update(
-                {
-                    "n_aisles": graph_params.n_aisles,
-                    "n_pick_locations": graph_params.n_pick_locations,
-                    "dist_aisle": graph_params.dist_aisle,
-                    "dist_pick_locations": (
-                        graph_params.dist_pick_locations
-                    ),
-                    "dist_aisle_location": (
-                        graph_params.dist_bottom_to_pick_location
-                    ),
-                    "dist_start": graph_params.dist_start,
-                    "dist_end": graph_params.dist_end,
-                    "gen_tour": False,
-                    "gen_item_sequence": False,
-                }
-            )
-
-        return kwargs
 
 
 class ConfiguredClarkAndWrightBatching(MultiOrderBatching):
@@ -202,69 +144,10 @@ class ConfiguredClarkAndWrightBatching(MultiOrderBatching):
                 f"{type(self).__name__} does not define routing_class."
             )
 
-
-        routing_kwargs = self._create_routing_kwargs(
-            layout=layout,
-            resources=resources,
-        )
-
         return ClarkAndWrightBatching(
-            pick_cart=resources.resources[0].pick_cart,
+            pick_cart=resources.pick_cart,
             articles=articles,
             routing_class=self.routing_class,
-            routing_class_kwargs=routing_kwargs,
+            layout=layout,
             time_limit=self.pipeline_params.time_limit_sec,
         )
-
-    def _create_routing_kwargs(
-            self,
-            layout: LayoutData,
-            resources: Resources,
-    ) -> dict:
-        network = layout.layout_network
-        graph_nodes = list(network.graph.nodes)
-
-        kwargs = {
-            "start_node": network.start_node,
-            "end_node": network.end_node,
-            "closest_node_to_start": network.closest_node_to_start,
-            "min_aisle_position": network.min_aisle_position,
-            "max_aisle_position": network.max_aisle_position,
-            "distance_matrix": network.distance_matrix,
-            "predecessor_matrix": network.predecessor_matrix,
-            "picker": resources.resources,
-            "gen_tour": self.pipeline_params.gen_tour,
-            "gen_item_sequence": self.pipeline_params.gen_tour,
-            "node_list": network.node_list,
-            "node_to_idx": {
-                node: idx
-                for idx, node in enumerate(graph_nodes)
-            },
-            "idx_to_node": {
-                idx: node
-                for idx, node in enumerate(graph_nodes)
-            },
-        }
-
-        if self.routing_class is RatliffRosenthalRouting:
-            graph_params = layout.graph_data
-
-            kwargs.update(
-                {
-                    "n_aisles": graph_params.n_aisles,
-                    "n_pick_locations": graph_params.n_pick_locations,
-                    "dist_aisle": graph_params.dist_aisle,
-                    "dist_pick_locations": (
-                        graph_params.dist_pick_locations
-                    ),
-                    "dist_aisle_location": (
-                        graph_params.dist_bottom_to_pick_location
-                    ),
-                    "dist_start": graph_params.dist_start,
-                    "dist_end": graph_params.dist_end,
-                    "gen_tour": False,
-                    "gen_item_sequence": False,
-                }
-            )
-
-        return kwargs
